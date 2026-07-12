@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>โปรแกรมบริหารโรงแรม (Cloud)</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+:root{
+  --bg:#f4f6f9; --panel:#fff; --line:#e3e8ee; --text:#1f2937; --muted:#6b7280;
+  --brand:#1e6fd9; --brand-dark:#174f9c; --green:#16a34a; --amber:#d97706; --red:#dc2626;
+  --booked:#3b82f6; --quick:#7dd3fc; --lock:#facc15; --in:#22c55e; --out:#9ca3af; --block:#4b5563;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Tahoma,'Leelawadee UI',sans-serif}
+body{background:var(--bg);color:var(--text);font-size:14px}
+#app{display:none;min-height:100vh}
+#app.ready{display:flex}
+/* ---------- login ---------- */
+#login{position:fixed;inset:0;background:linear-gradient(160deg,#12263f,#1a3557);display:flex;align-items:center;justify-content:center;z-index:100}
+#login .card{background:#fff;border-radius:14px;padding:30px;width:350px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+/* ---------- sidebar ---------- */
+#side{width:210px;background:#12263f;color:#cdd8e4;flex-shrink:0;display:flex;flex-direction:column}
+#side h1{font-size:17px;color:#fff;padding:18px 16px 4px}
+#side .sub{font-size:11px;color:#7f96ad;padding:0 16px 14px}
+#side a{display:block;padding:10px 16px;color:#cdd8e4;text-decoration:none;font-size:14px;border-left:3px solid transparent;cursor:pointer}
+#side a:hover{background:#1a3557}
+#side a.active{background:#1a3557;color:#fff;border-left-color:var(--brand)}
+#side .foot{margin-top:auto;padding:12px 16px;font-size:12px;color:#7f96ad;border-top:1px solid #1a3557}
+#main{flex:1;padding:20px 24px;min-width:0}
+h2{font-size:20px;margin-bottom:14px}
+h3{font-size:15px;margin:14px 0 8px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:3px}
+input,select,textarea{width:100%;padding:7px 9px;border:1px solid #cfd6de;border-radius:6px;font-size:14px;background:#fff;color:var(--text)}
+input:focus,select:focus,textarea:focus{outline:2px solid #bcd4f5;border-color:var(--brand)}
+button{padding:8px 14px;border:none;border-radius:6px;background:var(--brand);color:#fff;font-size:14px;cursor:pointer}
+button:hover{background:var(--brand-dark)}
+button.ghost{background:#eef2f6;color:var(--text)}
+button.ghost:hover{background:#dde4ec}
+button.danger{background:var(--red)}
+button.green{background:var(--green)}
+button.small{padding:4px 9px;font-size:12px}
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;font-size:13px}
+th{background:#f0f4f8;font-weight:600}
+.right{text-align:right}.center{text-align:center}
+.tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;color:#fff}
+.muted{color:var(--muted);font-size:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}
+.kpi .n{font-size:24px;font-weight:700;margin-top:2px}
+.kpi .l{font-size:12px;color:var(--muted)}
+/* ---------- calendar ---------- */
+#calwrap{overflow-x:auto}
+.cal{border-collapse:collapse;min-width:900px}
+.cal th,.cal td{border:1px solid var(--line);padding:0;font-size:12px}
+.cal th{background:#f0f4f8;padding:5px 6px;text-align:center;white-space:nowrap}
+.cal th.we{background:#fdf1dc}
+.cal td.roomcol{background:#f8fafc;padding:5px 8px;white-space:nowrap;font-weight:600;min-width:110px}
+.cal td.typecol{background:#e8eef5;padding:5px 8px;font-weight:700;color:#33506e}
+.cal td.day{min-width:56px;height:34px;cursor:pointer;position:relative;background:#fff}
+.cal td.day.we{background:#fffaf0}
+.cal td.day:hover{outline:2px solid #9cc0ee;outline-offset:-2px}
+.bar{position:absolute;inset:4px 1px;border-radius:4px;color:#fff;font-size:11px;line-height:1.1;overflow:hidden;white-space:nowrap;padding:2px 4px;display:flex;align-items:center;gap:3px}
+.bar.start{border-top-left-radius:8px;border-bottom-left-radius:8px}
+.bar.cont{border-radius:0;inset:4px 0}
+.paydot{width:8px;height:8px;border-radius:50%;flex-shrink:0;border:1px solid rgba(255,255,255,.8)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}
+.legend .sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px}
+/* ---------- modal ---------- */
+#ovl{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto;z-index:50}
+#ovl.show{display:flex}
+#modal{background:#fff;border-radius:12px;max-width:760px;width:100%;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+#modal h3{margin-top:0}
+/* ---------- print ---------- */
+#printarea{display:none}
+@media print{
+  body *{visibility:hidden} #printarea,#printarea *{visibility:visible}
+  #printarea{display:block;position:absolute;left:0;top:0;width:100%;padding:30px;font-size:14px}
+}
+.doc h2{text-align:center}
+.doc .head{display:flex;justify-content:space-between;margin:16px 0}
+.doc table{margin:10px 0}
+@media(max-width:800px){#side{width:60px}#side h1,#side .sub,#side a span,#side .foot .txt{display:none}#side a{text-align:center}}
+</style>
+</head>
+<body>
+<div id="login">
+  <div class="card">
+    <h2 style="text-align:center">🏨 โปรแกรมบริหารโรงแรม</h2>
+    <div class="muted" style="text-align:center;margin-bottom:16px">เข้าสู่ระบบสำหรับพนักงาน</div>
+    <label>อีเมล</label><input id="l_email" type="email" autocomplete="username" style="margin-bottom:8px">
+    <label>รหัสผ่าน</label><input id="l_pass" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+    <div id="l_err" style="color:var(--red);font-size:12px;min-height:18px;margin:6px 0"></div>
+    <button style="width:100%" id="l_btn" onclick="doLogin()">เข้าสู่ระบบ</button>
+    <div class="muted" style="margin-top:12px;text-align:center">เพิ่มบัญชีพนักงานได้ที่ Supabase Dashboard → Authentication</div>
+  </div>
+</div>
+
+<div id="app">
+  <nav id="side">
+    <h1>🏨 <span id="hname">โรงแรมของฉัน</span></h1>
+    <div class="sub">ระบบบริหารโรงแรม (Cloud)</div>
+    <a data-p="dash">📊 <span>Dashboard</span></a>
+    <a data-p="cal">🗓️ <span>ปฏิทินการจอง</span></a>
+    <a data-p="list">📋 <span>รายการจอง</span></a>
+    <a data-p="frontdesk">🔑 <span>เช็คอิน/เช็คเอาท์</span></a>
+    <a data-p="hk">🧹 <span>งานแม่บ้าน</span></a>
+    <a data-p="rooms">🚪 <span>ห้องพัก</span></a>
+    <a data-p="rates">💰 <span>เรทราคา</span></a>
+    <a data-p="acct">🧾 <span>งานบัญชี</span></a>
+    <a data-p="report">📈 <span>รายงาน</span></a>
+    <a data-p="setting">⚙️ <span>ตั้งค่าโรงแรม</span></a>
+    <div class="foot">
+      <div id="syncstat">☁️ <span class="txt">กำลังเชื่อมต่อ…</span></div>
+      <a onclick="logout()" style="padding:8px 0 0;font-size:12px">🚪 <span class="txt">ออกจากระบบ</span></a>
+    </div>
+  </nav>
+  <main id="main"></main>
+</div>
+<div id="ovl"><div id="modal"></div></div>
+<div id="printarea"></div>
+
+<script>
+/* ================= Supabase config ================= */
+const SUPA_URL='https://wimesylnypqhqqqjvutw.supabase.co';
+const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndpbWVzeWxueXBxaHFxcWp2dXR3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM4NjE1MTgsImV4cCI6MjA5OTQzNzUxOH0.ONNkdgz_rO17HZK3MeiHSGTslQdaBYvJ2NlKDaTMn5M';
+const sb=window.supabase.createClient(SUPA_URL,SUPA_KEY);
+
+/* ================= utils ================= */
+let DB=null;
+const uid=()=>Math.random().toString(36).slice(2,10);
+const todayStr=()=>fmtD(new Date());
+function fmtD(d){const z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate());}
+function addDays(s,n){const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return fmtD(d);}
+function nights(a,b){return Math.round((new Date(b)-new Date(a))/86400000);}
+function thDate(s){if(!s)return'-';const d=new Date(s+'T00:00:00');return d.toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'});}
+function money(n){return (n||0).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function isWeekend(s){const g=new Date(s+'T00:00:00').getDay();return g===5||g===6;} /* คืนวันศุกร์-เสาร์ */
+
+/* ================= cloud data layer ================= */
+const COLS={roomTypes:'room_types',rooms:'rooms',seasons:'seasons',bookings:'bookings',blackouts:'blackouts',documents:'documents'};
+const KVKEYS=['hotel','rates','counters'];
+let SNAP={},syncTimer=null,syncing=false,dirty=false;
+
+function defaultDB(){
+  const t1=uid(),t2=uid(),t3=uid();
+  const y=new Date().getFullYear();
+  const se=uid();
+  const db={
+    hotel:{name:'โรงแรมของฉัน',address:'',phone:'',taxId:'',vatEnabled:false,vatRate:7},
+    roomTypes:[
+      {id:t1,name:'Standard',occupancy:2,basePriceWD:900,basePriceWE:1100},
+      {id:t2,name:'Deluxe',occupancy:2,basePriceWD:1400,basePriceWE:1700},
+      {id:t3,name:'Suite',occupancy:4,basePriceWD:2500,basePriceWE:2900},
+    ],
+    rooms:[
+      {id:uid(),typeId:t1,number:'101',note:'',hk:'clean'},
+      {id:uid(),typeId:t1,number:'102',note:'',hk:'clean'},
+      {id:uid(),typeId:t1,number:'103',note:'',hk:'clean'},
+      {id:uid(),typeId:t2,number:'201',note:'',hk:'clean'},
+      {id:uid(),typeId:t2,number:'202',note:'เตียง King',hk:'clean'},
+      {id:uid(),typeId:t3,number:'301',note:'วิวสระ',hk:'clean'},
+    ],
+    seasons:[{id:se,name:'ซีซั่นปกติ '+(y+543),start:y+'-01-01',end:y+'-12-31'}],
+    rates:{},bookings:[],blackouts:[],documents:[],
+    counters:{booking:1000,doc:{RC:0,TX:0,FO:0,QT:0,IV:0}},
+  };
+  db.rates[se]={};db.rates[se][t1]={wd:900,we:1100};db.rates[se][t2]={wd:1400,we:1700};db.rates[se][t3]={wd:2500,we:2900};
+  return db;
+}
+function normalize(db){
+  for(const k in COLS)db[k]=db[k]||[];
+  db.rates=db.rates||{};
+  db.counters=db.counters||{booking:1000,doc:{RC:0,TX:0,FO:0,QT:0,IV:0}};
+  return db;
+}
+async function fetchAll(){
+  const db={};
+  for(const k in COLS){
+    const{data,error}=await sb.from(COLS[k]).select('id,data').order('id');
+    if(error)throw error;
+    db[k]=data.map(r=>r.data);
+  }
+  const{data:kv,error:e2}=await sb.from('kv').select('key,data');
+  if(e2)throw e2;
+  for(const r of kv||[])db[r.key]=r.data;
+  return normalize(db);
+}
+function takeSnap(){
+  SNAP={kv:{}};
+  for(const k in COLS){SNAP[k]={};for(const it of DB[k])SNAP[k][it.id]=JSON.stringify(it);}
+  for(const key of KVKEYS)SNAP.kv[key]=JSON.stringify(DB[key]??null);
+}
+function setSyncUI(s){
+  const el=document.getElementById('syncstat');if(!el)return;
+  el.innerHTML={pending:'🔄 <span class="txt">กำลังบันทึก…</span>',
+    ok:'☁️ <span class="txt" style="color:#7ee2a8">บันทึกบนคลาวด์แล้ว</span>',
+    err:'⚠️ <span class="txt" style="color:#fca5a5">ซิงค์ไม่สำเร็จ กำลังลองใหม่…</span>'}[s]||s;
+}
+function save(){dirty=true;setSyncUI('pending');clearTimeout(syncTimer);syncTimer=setTimeout(doSync,400);}
+async function doSync(){
+  if(syncing){return;}
+  syncing=true;dirty=false;
+  try{
+    for(const k in COLS){
+      const prev=SNAP[k]||{},cur={},ups=[];
+      for(const it of DB[k]){const s=JSON.stringify(it);cur[it.id]=s;if(prev[it.id]!==s)ups.push({id:it.id,data:it});}
+      const dels=Object.keys(prev).filter(id=>!(id in cur));
+      if(ups.length){const{error}=await sb.from(COLS[k]).upsert(ups);if(error)throw error;}
+      if(dels.length){const{error}=await sb.from(COLS[k]).delete().in('id',dels);if(error)throw error;}
+    }
+    const kvUps=[];
+    for(const key of KVKEYS){const s=JSON.stringify(DB[key]??null);if((SNAP.kv||{})[key]!==s)kvUps.push({key,data:DB[key]});}
+    if(kvUps.length){const{error}=await sb.from('kv').upsert(kvUps);if(error)throw error;}
+    takeSnap();setSyncUI('ok');
+  }catch(e){
+    console.error('sync error',e);setSyncUI('err');
+    clearTimeout(syncTimer);syncTimer=setTimeout(doSync,5000);
+  }finally{
+    syncing=false;
+    if(dirty){clearTimeout(syncTimer);syncTimer=setTimeout(doSync,300);}
+  }
+}
+/* ---------- realtime: เครื่องอื่นแก้ข้อมูล -> โหลดใหม่ ---------- */
+let rtTimer=null;
+function subRealtime(){
+  try{
+    const ch=sb.channel('pms-sync');
+    for(const k in COLS)ch.on('postgres_changes',{event:'*',schema:'public',table:COLS[k]},remoteChanged);
+    ch.on('postgres_changes',{event:'*',schema:'public',table:'kv'},remoteChanged);
+    ch.subscribe();
+  }catch(e){console.warn('realtime unavailable',e);}
+}
+function remoteChanged(){
+  clearTimeout(rtTimer);
+  rtTimer=setTimeout(async()=>{
+    if(syncing||dirty)return; /* มีงานเขียนของเราค้างอยู่ ไม่ทับ */
+    try{
+      const fresh=await fetchAll();
+      DB=fresh;takeSnap();
+      if(!ovl.classList.contains('show'))render();
+    }catch(e){}
+  },800);
+}
+
+/* ================= auth ================= */
+async function doLogin(){
+  const btn=document.getElementById('l_btn'),err=document.getElementById('l_err');
+  err.textContent='';btn.disabled=true;btn.textContent='กำลังเข้าสู่ระบบ…';
+  const{error}=await sb.auth.signInWithPassword({email:l_email.value.trim(),password:l_pass.value});
+  btn.disabled=false;btn.textContent='เข้าสู่ระบบ';
+  if(error){err.textContent='เข้าสู่ระบบไม่สำเร็จ: อีเมลหรือรหัสผ่านไม่ถูกต้อง';return;}
+  start();
+}
+async function logout(){await sb.auth.signOut();location.reload();}
+async function start(){
+  document.getElementById('login').style.display='none';
+  document.getElementById('app').classList.add('ready');
+  try{DB=await fetchAll();}
+  catch(e){
+    alert('เชื่อมต่อฐานข้อมูลไม่สำเร็จ: '+(e.message||e)+'\n\nตรวจสอบว่าได้รันไฟล์ supabase-schema.sql ใน SQL Editor แล้ว');
+    return;
+  }
+  if(!DB.hotel){DB=defaultDB();SNAP={kv:{}};save();}
+  else takeSnap();
+  setSyncUI('ok');render();subRealtime();
+}
+(async()=>{
+  const{data:{session}}=await sb.auth.getSession();
+  if(session)start();
+})();
+
+/* ================= domain helpers ================= */
+const CH=['Walk-in','โทรศัพท์','Line','Facebook','เว็บไซต์','Agent','อื่นๆ'];
+const BTYPE={full:'จองแบบเต็ม',quick:'จองด่วน',lock:'ล็อคห้อง'};
+const BCOLOR={full:'var(--booked)',quick:'var(--quick)',lock:'var(--lock)'};
+const RSTAT={booked:'จองแล้ว',checkedin:'เช็คอินแล้ว',checkedout:'เช็คเอาท์แล้ว',cancelled:'ยกเลิก',noshow:'No-show'};
+const HK={clean:['สะอาด','var(--green)'],dirty:['สกปรก','var(--red)'],cleaning:['กำลังทำความสะอาด','var(--amber)']};
+
+const roomById=id=>DB.rooms.find(r=>r.id===id);
+const typeById=id=>DB.roomTypes.find(t=>t.id===id);
+function roomLabel(id){const r=roomById(id);if(!r)return'?';return r.number+' ('+(typeById(r.typeId)?.name||'')+')';}
+
+function priceFor(typeId,dateStr){
+  const we=isWeekend(dateStr);
+  for(const s of DB.seasons){
+    if(s.start<=dateStr&&dateStr<=s.end){
+      const r=(DB.rates[s.id]||{})[typeId];
+      if(r&&(we?r.we:r.wd)!=null&&(we?r.we:r.wd)!=='')return Number(we?r.we:r.wd);
+    }
+  }
+  const t=typeById(typeId);
+  return t?Number(we?t.basePriceWE:t.basePriceWD):0;
+}
+function buildNightly(typeId,ci,co){
+  const o={};for(let d=ci;d<co;d=addDays(d,1))o[d]=priceFor(typeId,d);return o;
+}
+function brTotal(br){return Object.values(br.nightly||{}).reduce((a,b)=>a+Number(b||0),0);}
+function bkRoomsTotal(b){return b.rooms.filter(r=>r.status!=='cancelled').reduce((a,r)=>a+brTotal(r),0);}
+function bkExtras(b){return (b.extras||[]).reduce((a,e)=>a+Number(e.amount||0),0);}
+function bkTotal(b){return bkRoomsTotal(b)+bkExtras(b);}
+function bkPaid(b){return (b.payments||[]).reduce((a,p)=>a+(p.kind==='refund'?-1:1)*Number(p.amount||0),0);}
+function payStatus(b){
+  const t=bkTotal(b),p=bkPaid(b);
+  if(t>0&&p>=t)return['ชำระแล้ว','var(--green)'];
+  if(p>0)return['มัดจำ','var(--amber)'];
+  return['ยังไม่ชำระ','var(--red)'];
+}
+function bkStatus(b){
+  const act=b.rooms.filter(r=>r.status!=='cancelled');
+  if(!act.length)return['ยกเลิก','#9ca3af'];
+  if(act.every(r=>r.status==='checkedout'))return['เช็คเอาท์แล้ว','var(--out)'];
+  if(act.some(r=>r.status==='checkedin'))return['เข้าพักอยู่','var(--in)'];
+  if(act.some(r=>r.status==='noshow'))return['No-show','#7c3aed'];
+  if(b.type==='lock')return['ล็อคห้อง','var(--lock)'];
+  return['จองแล้ว','var(--booked)'];
+}
+function isFree(roomId,ci,co,exceptBrId){
+  for(const b of DB.bookings)for(const r of b.rooms){
+    if(r.roomId!==roomId||r.status==='cancelled'||r.status==='noshow'||r.id===exceptBrId)continue;
+    if(r.checkIn<co&&ci<r.checkOut)return false;
+  }
+  for(const bl of DB.blackouts){
+    if(bl.roomId===roomId&&bl.start<co&&ci<bl.end)return false;
+  }
+  return true;
+}
+
+/* ================= router ================= */
+const main=document.getElementById('main');
+let page='dash', calStart=addDays(todayStr(),-1), calDays=14;
+function go(p){page=p;render();}
+document.querySelectorAll('#side a[data-p]').forEach(a=>a.onclick=()=>go(a.dataset.p));
+function render(){
+  document.getElementById('hname').textContent=DB.hotel.name||'โรงแรมของฉัน';
+  document.querySelectorAll('#side a[data-p]').forEach(a=>a.classList.toggle('active',a.dataset.p===page));
+  ({dash:pDash,cal:pCal,list:pList,frontdesk:pFront,hk:pHK,rooms:pRooms,rates:pRates,acct:pAcct,report:pReport,setting:pSetting})[page]();
+}
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ================= modal ================= */
+const ovl=document.getElementById('ovl'),modal=document.getElementById('modal');
+function openModal(html){modal.innerHTML=html;ovl.classList.add('show');}
+function closeModal(){ovl.classList.remove('show');modal.innerHTML='';}
+ovl.onclick=e=>{if(e.target===ovl)closeModal();};
+
+/* ================= Dashboard ================= */
+function pDash(){
+  const t=todayStr();
+  let arrivals=0,departures=0,staying=0,unpaidAmt=0;
+  for(const b of DB.bookings)for(const r of b.rooms){
+    if(r.status==='cancelled')continue;
+    if(r.checkIn===t&&r.status==='booked')arrivals++;
+    if(r.checkOut===t&&r.status==='checkedin')departures++;
+    if(r.status==='checkedin')staying++;
+  }
+  for(const b of DB.bookings){const[s]=bkStatus(b);if(s!=='ยกเลิก'){const d=bkTotal(b)-bkPaid(b);if(d>0)unpaidAmt+=d;}}
+  const occ=DB.rooms.length?Math.round(staying/DB.rooms.length*100):0;
+  const dirty2=DB.rooms.filter(r=>r.hk!=='clean').length;
+  main.innerHTML=`<h2>Dashboard — ${thDate(t)}</h2>
+  <div class="kpis">
+    <div class="kpi"><div class="l">เช็คอินวันนี้</div><div class="n">${arrivals}</div></div>
+    <div class="kpi"><div class="l">เช็คเอาท์วันนี้</div><div class="n">${departures}</div></div>
+    <div class="kpi"><div class="l">ห้องมีผู้เข้าพัก</div><div class="n">${staying}/${DB.rooms.length}</div></div>
+    <div class="kpi"><div class="l">อัตราเข้าพัก</div><div class="n">${occ}%</div></div>
+    <div class="kpi"><div class="l">ยอดค้างชำระรวม</div><div class="n" style="font-size:19px">฿${money(unpaidAmt)}</div></div>
+    <div class="kpi"><div class="l">ห้องรอทำความสะอาด</div><div class="n">${dirty2}</div></div>
+  </div>
+  <div class="panel"><h3>การจองล่าสุด</h3>${bookingTable(DB.bookings.slice().reverse().slice(0,8))}</div>`;
+}
+
+/* ================= Calendar ================= */
+function pCal(){
+  const dates=[];for(let i=0;i<calDays;i++)dates.push(addDays(calStart,i));
+  let h=`<h2>ปฏิทินการจอง</h2>
+  <div class="row" style="margin-bottom:10px">
+    <button class="ghost" onclick="calStart=addDays(calStart,-7);render()">◀ ก่อนหน้า</button>
+    <input type="date" style="width:150px" value="${calStart}" onchange="calStart=this.value;render()">
+    <button class="ghost" onclick="calStart=addDays(calStart,7);render()">ถัดไป ▶</button>
+    <select style="width:110px" onchange="calDays=Number(this.value);render()">
+      <option value="7"${calDays===7?' selected':''}>7 วัน</option>
+      <option value="14"${calDays===14?' selected':''}>14 วัน</option>
+      <option value="30"${calDays===30?' selected':''}>30 วัน</option>
+    </select>
+    <button class="ghost" onclick="calStart=addDays(todayStr(),-1);render()">วันนี้</button>
+    <span style="flex:1"></span>
+    <button onclick="openBookingForm()">+ สร้างการจอง</button>
+    <button class="ghost" onclick="openBlackoutForm()">ปิดใช้งานห้อง</button>
+  </div>
+  <div id="calwrap" class="panel" style="padding:8px"><table class="cal"><tr><th style="min-width:110px">ห้อง</th>`;
+  const t=todayStr();
+  for(const d of dates){
+    const dd=new Date(d+'T00:00:00');
+    h+=`<th class="${isWeekend(d)?'we':''}" style="${d===t?'background:#dbeafe':''}">${['อา','จ','อ','พ','พฤ','ศ','ส'][dd.getDay()]}<br>${dd.getDate()}/${dd.getMonth()+1}</th>`;
+  }
+  h+='</tr>';
+  for(const tp of DB.roomTypes){
+    const rooms=DB.rooms.filter(r=>r.typeId===tp.id);
+    if(!rooms.length)continue;
+    h+=`<tr><td class="typecol" colspan="${calDays+1}">${esc(tp.name)} — พักได้ ${tp.occupancy} ท่าน</td></tr>`;
+    for(const rm of rooms){
+      h+=`<tr><td class="roomcol">${esc(rm.number)} <span class="tag" style="background:${HK[rm.hk][1]};font-size:10px">${HK[rm.hk][0]}</span></td>`;
+      for(const d of dates){
+        let bar='',found=null,foundB=null,bl=null;
+        for(const b of DB.bookings){for(const r of b.rooms){
+          if(r.roomId===rm.id&&r.status!=='cancelled'&&r.status!=='noshow'&&r.checkIn<=d&&d<r.checkOut){found=r;foundB=b;break;}}if(found)break;}
+        if(!found)bl=DB.blackouts.find(x=>x.roomId===rm.id&&x.start<=d&&d<x.end);
+        if(found){
+          const first=(found.checkIn===d||d===calStart);
+          let col=BCOLOR[foundB.type]||'var(--booked)';
+          if(found.status==='checkedin')col='var(--in)';
+          if(found.status==='checkedout')col='var(--out)';
+          const[,pcol]=payStatus(foundB);
+          const txt=first?`<span class="paydot" style="background:${pcol}"></span>${esc(foundB.booker.name||BTYPE[foundB.type])}`:'';
+          const dark=foundB.type==='quick'||foundB.type==='lock';
+          bar=`<div class="bar ${found.checkIn===d?'start':'cont'}" style="background:${col};${dark?'color:#1f2937':''}" onclick="event.stopPropagation();openBooking('${foundB.id}')">${txt}</div>`;
+        }else if(bl){
+          bar=`<div class="bar cont" style="background:var(--block)" onclick="event.stopPropagation();removeBlackout('${bl.id}')" title="${esc(bl.note)}">${bl.start===d?'⛔ '+esc(bl.note||'ปิดใช้งาน'):''}</div>`;
+        }
+        h+=`<td class="day ${isWeekend(d)?'we':''}" onclick="openBookingForm('${rm.id}','${d}')">${bar}</td>`;
+      }
+      h+='</tr>';
+    }
+  }
+  h+=`</table></div>
+  <div class="legend">
+    <span><span class="sw" style="background:var(--booked)"></span>จองแบบเต็ม</span>
+    <span><span class="sw" style="background:var(--quick)"></span>จองด่วน</span>
+    <span><span class="sw" style="background:var(--lock)"></span>ล็อคห้อง</span>
+    <span><span class="sw" style="background:var(--in)"></span>เช็คอินแล้ว</span>
+    <span><span class="sw" style="background:var(--out)"></span>เช็คเอาท์แล้ว</span>
+    <span><span class="sw" style="background:var(--block)"></span>ปิดใช้งาน</span>
+    <span>● จุดสี = สถานะชำระเงิน (<span style="color:var(--green)">●ชำระแล้ว</span> <span style="color:var(--amber)">●มัดจำ</span> <span style="color:var(--red)">●ยังไม่ชำระ</span>)</span>
+  </div>`;
+  main.innerHTML=h;
+}
+
+/* ---------- ปิดใช้งานห้อง ---------- */
+function openBlackoutForm(){
+  const t=todayStr();
+  openModal(`<h3>⛔ ปิดใช้งานห้อง (ซ่อม/ปิดปรับปรุง)</h3>
+  <div class="grid2" style="margin-top:10px">
+    <div><label>ห้อง</label><select id="bl_room">${DB.rooms.map(r=>`<option value="${r.id}">${esc(roomLabel(r.id))}</option>`).join('')}</select></div>
+    <div><label>หมายเหตุ</label><input id="bl_note" placeholder="เช่น ซ่อมแอร์"></div>
+    <div><label>ตั้งแต่วันที่</label><input type="date" id="bl_s" value="${t}"></div>
+    <div><label>ถึงวันที่ (ไม่รวม)</label><input type="date" id="bl_e" value="${addDays(t,1)}"></div>
+  </div>
+  <div class="row" style="margin-top:14px;justify-content:flex-end">
+    <button class="ghost" onclick="closeModal()">ยกเลิก</button>
+    <button onclick="saveBlackout()">บันทึก</button>
+  </div>`);
+}
+function saveBlackout(){
+  const roomId=bl_room.value,s=bl_s.value,e=bl_e.value;
+  if(!s||!e||e<=s)return alert('ช่วงวันที่ไม่ถูกต้อง');
+  if(!isFree(roomId,s,e))return alert('ช่วงนี้มีการจองอยู่แล้ว');
+  DB.blackouts.push({id:uid(),roomId,start:s,end:e,note:bl_note.value.trim()});
+  save();closeModal();render();
+}
+function removeBlackout(id){
+  if(confirm('ยกเลิกการปิดใช้งานห้องนี้?')){DB.blackouts=DB.blackouts.filter(b=>b.id!==id);save();render();}
+}
+
+/* ---------- ฟอร์มสร้างการจอง ---------- */
+function openBookingForm(roomId,date){
+  const ci=date||todayStr(),co=addDays(ci,1);
+  const roomOpts=DB.rooms.map(r=>`<option value="${r.id}"${r.id===roomId?' selected':''}>${esc(roomLabel(r.id))}</option>`).join('');
+  openModal(`<h3>➕ สร้างการจอง</h3>
+  <div class="grid3" style="margin-top:10px">
+    <div><label>ประเภทการจอง</label><select id="f_type">
+      <option value="full">จองแบบเต็ม</option><option value="quick">จองด่วน</option><option value="lock">ล็อคห้อง</option>
+    </select></div>
+    <div><label>ช่องทางการจอง</label><select id="f_ch">${CH.map(c=>`<option>${c}</option>`).join('')}</select></div>
+    <div><label>ห้อง</label><select id="f_room">${roomOpts}</select></div>
+    <div><label>เช็คอิน</label><input type="date" id="f_ci" value="${ci}" onchange="updPrice()"></div>
+    <div><label>เช็คเอาท์</label><input type="date" id="f_co" value="${co}" onchange="updPrice()"></div>
+    <div><label>ราคารวม (แก้ไขได้)</label><input type="number" id="f_price"></div>
+  </div>
+  <h3>ข้อมูลผู้จอง</h3>
+  <div class="grid3">
+    <div><label>ชื่อผู้จอง *</label><input id="f_name"></div>
+    <div><label>โทรศัพท์</label><input id="f_phone"></div>
+    <div><label>อีเมล</label><input id="f_email"></div>
+  </div>
+  <div class="grid2" style="margin-top:8px">
+    <div><label>จำนวนผู้เข้าพัก</label><input type="number" id="f_pax" value="2" min="1"></div>
+    <div><label>มัดจำ/ชำระแล้ว (บาท)</label><input type="number" id="f_dep" value="0"></div>
+  </div>
+  <div style="margin-top:8px"><label>หมายเหตุ</label><textarea id="f_note" rows="2"></textarea></div>
+  <div class="row" style="margin-top:14px;justify-content:flex-end">
+    <button class="ghost" onclick="closeModal()">ยกเลิก</button>
+    <button onclick="saveBooking()">บันทึกการจอง</button>
+  </div>`);
+  f_room.onchange=updPrice;updPrice();
+}
+function updPrice(){
+  const r=roomById(f_room.value);if(!r)return;
+  const ci=f_ci.value,co=f_co.value;
+  if(ci&&co&&co>ci)f_price.value=Object.values(buildNightly(r.typeId,ci,co)).reduce((a,b)=>a+b,0);
+}
+function saveBooking(){
+  const roomId=f_room.value,ci=f_ci.value,co=f_co.value,name=f_name.value.trim();
+  if(!name)return alert('กรุณากรอกชื่อผู้จอง');
+  if(!ci||!co||co<=ci)return alert('ช่วงวันเข้าพักไม่ถูกต้อง');
+  if(!isFree(roomId,ci,co))return alert('ห้องนี้ไม่ว่างในช่วงที่เลือก');
+  const r=roomById(roomId);
+  const nightly=buildNightly(r.typeId,ci,co);
+  const want=Number(f_price.value||0),auto=Object.values(nightly).reduce((a,b)=>a+b,0);
+  if(auto>0&&want!==auto){const k=want/auto;for(const d in nightly)nightly[d]=Math.round(nightly[d]*k*100)/100;}
+  else if(auto===0&&want>0){const ds=Object.keys(nightly);ds.forEach(d=>nightly[d]=Math.round(want/ds.length*100)/100);}
+  DB.counters.booking++;
+  const code='B'+DB.counters.booking;
+  const b={id:uid(),code,type:f_type.value,channel:f_ch.value,createdAt:todayStr(),
+    booker:{name,phone:f_phone.value.trim(),email:f_email.value.trim(),note:f_note.value.trim()},
+    pax:Number(f_pax.value||1),guests:[],extras:[],payments:[],
+    rooms:[{id:uid(),roomId,checkIn:ci,checkOut:co,nightly,status:'booked'}]};
+  const dep=Number(f_dep.value||0);
+  if(dep>0)b.payments.push({id:uid(),date:todayStr(),amount:dep,method:'เงินสด',kind:'pay',note:'ชำระตอนจอง'});
+  DB.bookings.push(b);save();closeModal();openBooking(b.id);
+}
+
+/* ---------- หน้ารายละเอียดการจอง ---------- */
+function openBooking(id){
+  const b=DB.bookings.find(x=>x.id===id);if(!b)return;
+  const[st,stc]=bkStatus(b),[ps,psc]=payStatus(b);
+  const total=bkTotal(b),paid=bkPaid(b);
+  let rows='';
+  for(const r of b.rooms){
+    rows+=`<tr>
+      <td>${esc(roomLabel(r.roomId))}</td>
+      <td>${thDate(r.checkIn)} → ${thDate(r.checkOut)} (${nights(r.checkIn,r.checkOut)} คืน)</td>
+      <td class="right">฿${money(brTotal(r))}</td>
+      <td><span class="tag" style="background:${r.status==='cancelled'?'#9ca3af':r.status==='checkedin'?'var(--in)':r.status==='checkedout'?'var(--out)':'var(--booked)'}">${RSTAT[r.status]}</span></td>
+      <td class="center" style="white-space:nowrap">
+        ${r.status==='booked'?`<button class="small green" onclick="ciRoom('${b.id}','${r.id}')">เช็คอิน</button>
+        <button class="small ghost" onclick="cancelRoom('${b.id}','${r.id}')">ยกเลิกห้อง</button>
+        <button class="small ghost" onclick="noshowRoom('${b.id}','${r.id}')">No-show</button>`:''}
+        ${r.status==='checkedin'?`<button class="small" style="background:var(--out)" onclick="coRoom('${b.id}','${r.id}')">เช็คเอาท์</button>`:''}
+      </td></tr>`;
+  }
+  let pays='';
+  for(const p of b.payments)pays+=`<tr><td>${thDate(p.date)}</td><td>${p.kind==='refund'?'คืนเงิน':'รับชำระ'}</td><td>${esc(p.method)}</td><td class="right" style="color:${p.kind==='refund'?'var(--red)':'var(--green)'}">${p.kind==='refund'?'-':''}฿${money(p.amount)}</td><td>${esc(p.note)}</td>
+    <td class="center"><button class="small ghost" onclick="delPay('${b.id}','${p.id}')">ลบ</button></td></tr>`;
+  let extras='';
+  for(const e of b.extras)extras+=`<tr><td>${esc(e.desc)}</td><td class="right">฿${money(e.amount)}</td><td class="center"><button class="small ghost" onclick="delExtra('${b.id}','${e.id}')">ลบ</button></td></tr>`;
+  let guests='';
+  for(const g of b.guests)guests+=`<tr><td>${esc(g.name)}</td><td>${esc(g.idNo)}</td><td>${esc(g.nation)}</td><td class="center"><button class="small ghost" onclick="delGuest('${b.id}','${g.id}')">ลบ</button></td></tr>`;
+  openModal(`
+  <div class="row" style="justify-content:space-between">
+    <h3>การจอง ${b.code} <span class="tag" style="background:${stc}">${st}</span> <span class="tag" style="background:${psc}">${ps}</span></h3>
+    <button class="ghost small" onclick="closeModal()">✕ ปิด</button>
+  </div>
+  <div class="muted">สร้างเมื่อ ${thDate(b.createdAt)} · ช่องทาง: ${esc(b.channel)} · ประเภท: ${BTYPE[b.type]} · ผู้เข้าพัก ${b.pax} ท่าน</div>
+  <div class="grid3" style="margin:10px 0">
+    <div><label>ผู้จอง</label><b>${esc(b.booker.name)}</b></div>
+    <div><label>โทร</label>${esc(b.booker.phone)||'-'}</div>
+    <div><label>อีเมล</label>${esc(b.booker.email)||'-'}</div>
+  </div>
+  ${b.booker.note?`<div class="muted">📝 ${esc(b.booker.note)}</div>`:''}
+  <h3>ห้องพัก</h3>
+  <table><tr><th>ห้อง</th><th>วันเข้าพัก</th><th class="right">ราคา</th><th>สถานะ</th><th class="center">จัดการ</th></tr>${rows}</table>
+  <h3>รายการเสริม <button class="small ghost" onclick="addExtra('${b.id}')">+ เพิ่ม</button></h3>
+  ${b.extras.length?`<table><tr><th>รายการ</th><th class="right">จำนวนเงิน</th><th></th></tr>${extras}</table>`:'<div class="muted">— ไม่มี —</div>'}
+  <h3>ผู้เข้าพัก (สำหรับ ร.ร.3 / ตม.30) <button class="small ghost" onclick="addGuest('${b.id}')">+ เพิ่ม</button></h3>
+  ${b.guests.length?`<table><tr><th>ชื่อ-สกุล</th><th>เลขบัตร/พาสปอร์ต</th><th>สัญชาติ</th><th></th></tr>${guests}</table>`:'<div class="muted">— ยังไม่บันทึก —</div>'}
+  <h3>การชำระเงิน <button class="small ghost" onclick="addPay('${b.id}','pay')">+ รับชำระ</button> <button class="small ghost" onclick="addPay('${b.id}','refund')">คืนเงิน</button></h3>
+  ${b.payments.length?`<table><tr><th>วันที่</th><th>ประเภท</th><th>วิธี</th><th class="right">จำนวน</th><th>หมายเหตุ</th><th></th></tr>${pays}</table>`:'<div class="muted">— ยังไม่มีรายการ —</div>'}
+  <div class="panel" style="margin-top:12px;background:#f8fafc">
+    <div class="row" style="justify-content:space-between"><span>ค่าห้องรวม</span><b>฿${money(bkRoomsTotal(b))}</b></div>
+    <div class="row" style="justify-content:space-between"><span>รายการเสริม</span><b>฿${money(bkExtras(b))}</b></div>
+    <div class="row" style="justify-content:space-between"><span>ยอดรวม</span><b>฿${money(total)}</b></div>
+    <div class="row" style="justify-content:space-between"><span>ชำระแล้ว</span><b style="color:var(--green)">฿${money(paid)}</b></div>
+    <div class="row" style="justify-content:space-between;font-size:16px"><span>คงค้าง</span><b style="color:${total-paid>0?'var(--red)':'var(--green)'}">฿${money(total-paid)}</b></div>
+  </div>
+  <div class="row" style="margin-top:12px;justify-content:flex-end">
+    <button class="ghost" onclick="editBooker('${b.id}')">แก้ไขผู้จอง</button>
+    <button class="ghost" onclick="makeDoc('FO','${b.id}')">โฟลิโอ</button>
+    <button class="ghost" onclick="makeDoc('RC','${b.id}')">ออกใบเสร็จ</button>
+    ${DB.hotel.vatEnabled?`<button class="ghost" onclick="makeDoc('TX','${b.id}')">ใบกำกับภาษี</button>`:''}
+    <button class="danger" onclick="cancelBooking('${b.id}')">ยกเลิกทั้งบุ๊คกิ้ง</button>
+  </div>`);
+}
+function ciRoom(bid,rid){
+  const b=DB.bookings.find(x=>x.id===bid),r=b.rooms.find(x=>x.id===rid);
+  const rm=roomById(r.roomId);
+  if(rm.hk!=='clean'&&!confirm('ห้องนี้สถานะ "'+HK[rm.hk][0]+'" ยืนยันเช็คอิน?'))return;
+  r.status='checkedin';rm.hk='dirty';save();openBooking(bid);
+}
+function coRoom(bid,rid){
+  const b=DB.bookings.find(x=>x.id===bid),r=b.rooms.find(x=>x.id===rid);
+  const due=bkTotal(b)-bkPaid(b);
+  if(due>0&&!confirm('ยังค้างชำระ ฿'+money(due)+' ยืนยันเช็คเอาท์?'))return;
+  r.status='checkedout';roomById(r.roomId).hk='dirty';save();openBooking(bid);
+}
+function cancelRoom(bid,rid){
+  if(!confirm('ยกเลิกห้องนี้?'))return;
+  const b=DB.bookings.find(x=>x.id===bid);b.rooms.find(x=>x.id===rid).status='cancelled';save();openBooking(bid);
+}
+function noshowRoom(bid,rid){
+  if(!confirm('บันทึกเป็น No-show? (ห้องจะกลับมาว่างให้ขายต่อ)'))return;
+  const b=DB.bookings.find(x=>x.id===bid);b.rooms.find(x=>x.id===rid).status='noshow';save();openBooking(bid);
+}
+function cancelBooking(bid){
+  if(!confirm('ยกเลิกการจองทั้งหมด?'))return;
+  const b=DB.bookings.find(x=>x.id===bid);
+  b.rooms.forEach(r=>{if(r.status==='booked'||r.status==='checkedin')r.status='cancelled';});
+  save();closeModal();render();
+}
+function addPay(bid,kind){
+  const amt=prompt(kind==='refund'?'จำนวนเงินที่คืน (บาท):':'จำนวนเงินที่รับ (บาท):');
+  if(amt===null||isNaN(Number(amt))||Number(amt)<=0)return;
+  const method=prompt('วิธีชำระ (เงินสด/โอนเงิน/บัตรเครดิต/PromptPay):','เงินสด')||'เงินสด';
+  const b=DB.bookings.find(x=>x.id===bid);
+  b.payments.push({id:uid(),date:todayStr(),amount:Number(amt),method,kind,note:''});
+  save();openBooking(bid);
+}
+function delPay(bid,pid){
+  const b=DB.bookings.find(x=>x.id===bid);b.payments=b.payments.filter(p=>p.id!==pid);save();openBooking(bid);
+}
+function addExtra(bid){
+  const desc=prompt('รายการ (เช่น อาหารเช้าเพิ่ม, เตียงเสริม):');if(!desc)return;
+  const amt=prompt('จำนวนเงิน (บาท):');if(amt===null||isNaN(Number(amt)))return;
+  const b=DB.bookings.find(x=>x.id===bid);b.extras.push({id:uid(),desc,amount:Number(amt)});save();openBooking(bid);
+}
+function delExtra(bid,eid){
+  const b=DB.bookings.find(x=>x.id===bid);b.extras=b.extras.filter(e=>e.id!==eid);save();openBooking(bid);
+}
+function addGuest(bid){
+  const name=prompt('ชื่อ-สกุลผู้เข้าพัก:');if(!name)return;
+  const idNo=prompt('เลขบัตรประชาชน/พาสปอร์ต:')||'';
+  const nation=prompt('สัญชาติ:','ไทย')||'';
+  const b=DB.bookings.find(x=>x.id===bid);b.guests.push({id:uid(),name,idNo,nation});save();openBooking(bid);
+}
+function delGuest(bid,gid){
+  const b=DB.bookings.find(x=>x.id===bid);b.guests=b.guests.filter(g=>g.id!==gid);save();openBooking(bid);
+}
+function editBooker(bid){
+  const b=DB.bookings.find(x=>x.id===bid);
+  const name=prompt('ชื่อผู้จอง:',b.booker.name);if(name===null)return;
+  b.booker.name=name||b.booker.name;
+  b.booker.phone=prompt('โทรศัพท์:',b.booker.phone)??b.booker.phone;
+  b.booker.email=prompt('อีเมล:',b.booker.email)??b.booker.email;
+  save();openBooking(bid);
+}
+
+/* ================= รายการจอง ================= */
+let q='';
+function pList(){
+  main.innerHTML=`<h2>รายการจอง</h2>
+  <div class="row" style="margin-bottom:10px">
+    <input style="max-width:320px" placeholder="ค้นหา: รหัสจอง / ชื่อ / โทรศัพท์" value="${esc(q)}" oninput="q=this.value;renderListTable()">
+    <button onclick="openBookingForm()">+ สร้างการจอง</button>
+  </div>
+  <div class="panel" id="listbox"></div>`;
+  renderListTable();
+}
+function renderListTable(){
+  const k=q.toLowerCase();
+  const rows=DB.bookings.slice().reverse().filter(b=>!k||b.code.toLowerCase().includes(k)||b.booker.name.toLowerCase().includes(k)||(b.booker.phone||'').includes(k));
+  document.getElementById('listbox').innerHTML=bookingTable(rows);
+}
+function bookingTable(list){
+  if(!list.length)return'<div class="muted">— ไม่มีรายการ —</div>';
+  let h='<table><tr><th>รหัส</th><th>ผู้จอง</th><th>ห้อง</th><th>เข้าพัก</th><th class="right">ยอดรวม</th><th class="right">คงค้าง</th><th>สถานะ</th><th>ชำระเงิน</th></tr>';
+  for(const b of list){
+    const[st,stc]=bkStatus(b),[ps,psc]=payStatus(b);
+    const act=b.rooms.filter(r=>r.status!=='cancelled');
+    const ci=act.length?act.reduce((m,r)=>r.checkIn<m?r.checkIn:m,act[0].checkIn):null;
+    h+=`<tr style="cursor:pointer" onclick="openBooking('${b.id}')">
+      <td><b>${b.code}</b></td><td>${esc(b.booker.name)}</td>
+      <td>${act.map(r=>esc(roomById(r.roomId)?.number||'?')).join(', ')||'-'}</td>
+      <td>${ci?thDate(ci):'-'}</td>
+      <td class="right">฿${money(bkTotal(b))}</td>
+      <td class="right">฿${money(Math.max(0,bkTotal(b)-bkPaid(b)))}</td>
+      <td><span class="tag" style="background:${stc}">${st}</span></td>
+      <td><span class="tag" style="background:${psc}">${ps}</span></td></tr>`;
+  }
+  return h+'</table>';
+}
+
+/* ================= เช็คอิน/เช็คเอาท์ ================= */
+let fdDate=todayStr();
+function pFront(){
+  const d=fdDate;
+  const arr=[],dep=[],stay=[];
+  for(const b of DB.bookings)for(const r of b.rooms){
+    if(r.status==='cancelled'||r.status==='noshow')continue;
+    if(r.checkIn===d&&r.status==='booked')arr.push([b,r]);
+    if(r.checkOut===d&&r.status==='checkedin')dep.push([b,r]);
+    if(r.status==='checkedin'&&r.checkIn<=d&&d<r.checkOut)stay.push([b,r]);
+  }
+  const mk=(list,mode)=>!list.length?'<div class="muted">— ไม่มี —</div>':
+    `<table><tr><th>ห้อง</th><th>ผู้จอง</th><th>เข้าพัก</th><th class="right">คงค้าง</th><th>สถานะห้อง</th><th class="center">จัดการ</th></tr>`+
+    list.map(([b,r])=>{const rm=roomById(r.roomId);return`<tr>
+      <td><b>${esc(rm.number)}</b></td><td style="cursor:pointer;color:var(--brand)" onclick="openBooking('${b.id}')">${esc(b.booker.name)} (${b.code})</td>
+      <td>${thDate(r.checkIn)} → ${thDate(r.checkOut)}</td>
+      <td class="right">฿${money(Math.max(0,bkTotal(b)-bkPaid(b)))}</td>
+      <td><span class="tag" style="background:${HK[rm.hk][1]}">${HK[rm.hk][0]}</span></td>
+      <td class="center">${mode==='in'?`<button class="small green" onclick="ciRoom2('${b.id}','${r.id}')">เช็คอิน</button>`:
+        mode==='out'?`<button class="small" style="background:var(--out)" onclick="coRoom2('${b.id}','${r.id}')">เช็คเอาท์</button>`:''}</td></tr>`;}).join('')+'</table>';
+  main.innerHTML=`<h2>เช็คอิน / เช็คเอาท์</h2>
+  <div class="row" style="margin-bottom:10px"><label style="margin:0">วันที่:</label>
+  <input type="date" style="width:160px" value="${d}" onchange="fdDate=this.value;render()"></div>
+  <div class="panel"><h3>🛬 เช็คอินวันนี้ (${arr.length})</h3>${mk(arr,'in')}</div>
+  <div class="panel"><h3>🛫 เช็คเอาท์วันนี้ (${dep.length})</h3>${mk(dep,'out')}</div>
+  <div class="panel"><h3>🛏️ กำลังเข้าพัก (${stay.length})</h3>${mk(stay,'')}</div>`;
+}
+function ciRoom2(bid,rid){ciRoom(bid,rid);closeModal();render();}
+function coRoom2(bid,rid){coRoom(bid,rid);closeModal();render();}
+
+/* ================= งานแม่บ้าน ================= */
+function pHK(){
+  let h=`<h2>งานแม่บ้าน (Housekeeping)</h2><div class="panel"><table>
+  <tr><th>ห้อง</th><th>ประเภท</th><th>สถานะปัจจุบัน</th><th>มีผู้เข้าพัก</th><th class="center">อัปเดตสถานะ</th></tr>`;
+  const t=todayStr();
+  for(const rm of DB.rooms){
+    let occ='—';
+    for(const b of DB.bookings)for(const r of b.rooms)
+      if(r.roomId===rm.id&&r.status==='checkedin'&&r.checkIn<=t&&t<r.checkOut)occ=esc(b.booker.name);
+    h+=`<tr><td><b>${esc(rm.number)}</b></td><td>${esc(typeById(rm.typeId)?.name||'')}</td>
+    <td><span class="tag" style="background:${HK[rm.hk][1]}">${HK[rm.hk][0]}</span></td><td>${occ}</td>
+    <td class="center">
+      <button class="small danger" onclick="setHK('${rm.id}','dirty')">สกปรก</button>
+      <button class="small" style="background:var(--amber)" onclick="setHK('${rm.id}','cleaning')">กำลังทำ</button>
+      <button class="small green" onclick="setHK('${rm.id}','clean')">สะอาด</button>
+    </td></tr>`;
+  }
+  main.innerHTML=h+'</table><div class="muted" style="margin-top:8px">ระบบตั้งสถานะ "สกปรก" อัตโนมัติเมื่อมีการเช็คอินหรือเช็คเอาท์ · ควรทำห้องให้ "สะอาด" ก่อนรับเช็คอินถัดไป</div></div>';
+}
+function setHK(id,s){roomById(id).hk=s;save();render();}
+
+/* ================= ห้องพัก ================= */
+function pRooms(){
+  let h=`<h2>ห้องพัก</h2>
+  <div class="panel"><h3>ประเภทห้อง <button class="small" onclick="addType()">+ เพิ่มประเภทห้อง</button></h3>
+  <table><tr><th>ชื่อประเภท</th><th class="center">พักได้ (ท่าน)</th><th class="right">ราคาพื้นฐาน จ-พฤ,อา</th><th class="right">ราคาพื้นฐาน ศ-ส</th><th class="center">จำนวนห้อง</th><th class="center">จัดการ</th></tr>`;
+  for(const t of DB.roomTypes){
+    const cnt=DB.rooms.filter(r=>r.typeId===t.id).length;
+    h+=`<tr><td><b>${esc(t.name)}</b></td><td class="center">${t.occupancy}</td>
+    <td class="right">฿${money(t.basePriceWD)}</td><td class="right">฿${money(t.basePriceWE)}</td>
+    <td class="center">${cnt}</td>
+    <td class="center"><button class="small ghost" onclick="editType('${t.id}')">แก้ไข</button>
+    <button class="small ghost" onclick="delType('${t.id}')">ลบ</button></td></tr>`;
+  }
+  h+=`</table></div>
+  <div class="panel"><h3>หมายเลขห้อง <button class="small" onclick="addRoom()">+ เพิ่มห้อง</button></h3>
+  <table><tr><th>หมายเลข</th><th>ประเภท</th><th>หมายเหตุ (ข้อมูลเฉพาะห้อง)</th><th class="center">จัดการ</th></tr>`;
+  for(const r of DB.rooms){
+    h+=`<tr><td><b>${esc(r.number)}</b></td><td>${esc(typeById(r.typeId)?.name||'')}</td><td>${esc(r.note)||'<span class="muted">สืบทอดจากประเภทห้อง</span>'}</td>
+    <td class="center"><button class="small ghost" onclick="editRoom('${r.id}')">แก้ไข</button>
+    <button class="small ghost" onclick="delRoom('${r.id}')">ลบ</button></td></tr>`;
+  }
+  main.innerHTML=h+'</table></div>';
+}
+function addType(){
+  const name=prompt('ชื่อประเภทห้อง (เช่น Deluxe):');if(!name)return;
+  const occ=Number(prompt('พักได้กี่ท่าน:','2')||2);
+  const wd=Number(prompt('ราคาพื้นฐานวันธรรมดา:','1000')||0);
+  const we=Number(prompt('ราคาพื้นฐานสุดสัปดาห์ (ศ-ส):',String(wd))||wd);
+  DB.roomTypes.push({id:uid(),name,occupancy:occ,basePriceWD:wd,basePriceWE:we});save();render();
+}
+function editType(id){
+  const t=typeById(id);
+  const name=prompt('ชื่อประเภทห้อง:',t.name);if(name===null)return;
+  t.name=name||t.name;
+  t.occupancy=Number(prompt('พักได้กี่ท่าน:',t.occupancy)||t.occupancy);
+  t.basePriceWD=Number(prompt('ราคาพื้นฐานวันธรรมดา:',t.basePriceWD)||t.basePriceWD);
+  t.basePriceWE=Number(prompt('ราคาพื้นฐานสุดสัปดาห์:',t.basePriceWE)||t.basePriceWE);
+  save();render();
+}
+function delType(id){
+  if(DB.rooms.some(r=>r.typeId===id))return alert('มีห้องอยู่ในประเภทนี้ ลบห้องก่อน');
+  if(confirm('ลบประเภทห้องนี้?')){DB.roomTypes=DB.roomTypes.filter(t=>t.id!==id);save();render();}
+}
+function addRoom(){
+  if(!DB.roomTypes.length)return alert('สร้างประเภทห้องก่อน');
+  const number=prompt('หมายเลขห้อง (เช่น 104):');if(!number)return;
+  const names=DB.roomTypes.map((t,i)=>(i+1)+'='+t.name).join(', ');
+  const pick=Number(prompt('เลือกประเภทห้อง: '+names,'1')||1);
+  const t=DB.roomTypes[pick-1]||DB.roomTypes[0];
+  DB.rooms.push({id:uid(),typeId:t.id,number,note:prompt('หมายเหตุเฉพาะห้อง (ถ้ามี):')||'',hk:'clean'});save();render();
+}
+function editRoom(id){
+  const r=roomById(id);
+  const number=prompt('หมายเลขห้อง:',r.number);if(number===null)return;
+  r.number=number||r.number;
+  r.note=prompt('หมายเหตุเฉพาะห้อง:',r.note)??r.note;
+  save();render();
+}
+function delRoom(id){
+  if(DB.bookings.some(b=>b.rooms.some(r=>r.roomId===id&&r.status!=='cancelled')))return alert('ห้องนี้มีประวัติการจองที่ยังใช้งาน');
+  if(confirm('ลบห้องนี้?')){DB.rooms=DB.rooms.filter(r=>r.id!==id);save();render();}
+}
+
+/* ================= เรทราคา ================= */
+function pRates(){
+  let h=`<h2>เรทราคา</h2>
+  <div class="panel"><h3>ซีซั่น <button class="small" onclick="addSeason()">+ เพิ่มซีซั่น</button></h3>
+  <div class="muted" style="margin-bottom:8px">แบ่งช่วงเวลาราคา เช่น High / Low season · ช่วงวันห้ามซ้อนทับกัน · วันไหนไม่อยู่ในซีซั่นใดจะใช้ราคาพื้นฐานของประเภทห้อง</div>
+  <table><tr><th>ชื่อซีซั่น</th><th>ตั้งแต่</th><th>ถึง</th><th class="center">จัดการ</th></tr>`;
+  for(const s of DB.seasons)
+    h+=`<tr><td><b>${esc(s.name)}</b></td><td>${thDate(s.start)}</td><td>${thDate(s.end)}</td>
+    <td class="center"><button class="small ghost" onclick="delSeason('${s.id}')">ลบ</button></td></tr>`;
+  h+='</table></div>';
+  for(const s of DB.seasons){
+    h+=`<div class="panel"><h3>ตารางราคา: ${esc(s.name)}</h3>
+    <table><tr><th>ประเภทห้อง</th><th class="right">วันธรรมดา (อา-พฤ)</th><th class="right">สุดสัปดาห์ (ศ-ส)</th></tr>`;
+    for(const t of DB.roomTypes){
+      const r=(DB.rates[s.id]||{})[t.id]||{};
+      h+=`<tr><td>${esc(t.name)}</td>
+      <td class="right"><input type="number" style="width:120px;text-align:right" value="${r.wd??''}" placeholder="${t.basePriceWD}" onchange="setRate('${s.id}','${t.id}','wd',this.value)"></td>
+      <td class="right"><input type="number" style="width:120px;text-align:right" value="${r.we??''}" placeholder="${t.basePriceWE}" onchange="setRate('${s.id}','${t.id}','we',this.value)"></td></tr>`;
+    }
+    h+='</table><div class="muted" style="margin-top:6px">เว้นว่าง = ใช้ราคาพื้นฐานของประเภทห้อง · ใส่ 0 = ราคา 0 บาทจริง</div></div>';
+  }
+  main.innerHTML=h;
+}
+function setRate(sid,tid,k,v){
+  DB.rates[sid]=DB.rates[sid]||{};DB.rates[sid][tid]=DB.rates[sid][tid]||{};
+  DB.rates[sid][tid][k]=v===''?'':Number(v);save();
+}
+function addSeason(){
+  const name=prompt('ชื่อซีซั่น (เช่น High Season):');if(!name)return;
+  const start=prompt('วันเริ่ม (YYYY-MM-DD):',todayStr());if(!start)return;
+  const end=prompt('วันสิ้นสุด (YYYY-MM-DD):',addDays(todayStr(),90));if(!end)return;
+  if(end<start)return alert('ช่วงวันไม่ถูกต้อง');
+  if(DB.seasons.some(s=>s.start<=end&&start<=s.end))return alert('ช่วงวันซ้อนทับกับซีซั่นอื่น');
+  DB.seasons.push({id:uid(),name,start,end});save();render();
+}
+function delSeason(id){
+  if(confirm('ลบซีซั่นนี้? ราคาในซีซั่นจะหายไปด้วย')){
+    DB.seasons=DB.seasons.filter(s=>s.id!==id);delete DB.rates[id];save();render();}
+}
+
+/* ================= งานบัญชี ================= */
+const DOCNAME={RC:'ใบเสร็จรับเงิน',TX:'ใบกำกับภาษี/ใบเสร็จรับเงิน',FO:'โฟลิโอ (Folio)',QT:'ใบเสนอราคา',IV:'ใบแจ้งหนี้'};
+function pAcct(){
+  let h=`<h2>งานบัญชี</h2>
+  <div class="row" style="margin-bottom:10px">
+    <button onclick="makeDoc('QT')">+ ใบเสนอราคา</button>
+    <button onclick="makeDoc('IV')">+ ใบแจ้งหนี้</button>
+    <button onclick="makeDoc('RC')">+ ใบเสร็จ (ไม่อ้างอิงการจอง)</button>
+  </div>
+  <div class="panel"><table><tr><th>เลขที่</th><th>ประเภท</th><th>วันที่</th><th>ลูกค้า</th><th>อ้างอิงการจอง</th><th class="right">ยอดรวม</th><th class="center">จัดการ</th></tr>`;
+  if(!DB.documents.length)h+='<tr><td colspan="7" class="muted center">— ยังไม่มีเอกสาร —</td></tr>';
+  for(const d of DB.documents.slice().reverse()){
+    const tot=d.items.reduce((a,i)=>a+i.qty*i.price,0);
+    h+=`<tr><td><b>${d.no}</b></td><td>${DOCNAME[d.type]}</td><td>${thDate(d.date)}</td>
+    <td>${esc(d.customer)}</td><td>${d.bookingCode||'-'}</td><td class="right">฿${money(tot)}</td>
+    <td class="center"><button class="small ghost" onclick="printDoc('${d.id}')">พิมพ์/PDF</button>
+    <button class="small ghost" onclick="delDoc('${d.id}')">ลบ</button></td></tr>`;
+  }
+  main.innerHTML=h+'</table></div><div class="muted">พิมพ์เป็น PDF ได้จากหน้าต่างพิมพ์ของเบราว์เซอร์ (เลือก Save as PDF)</div>';
+}
+function nextDocNo(type){
+  DB.counters.doc[type]=(DB.counters.doc[type]||0)+1;
+  const y=new Date().getFullYear();
+  return type+'-'+y+'-'+String(DB.counters.doc[type]).padStart(4,'0');
+}
+function makeDoc(type,bid){
+  let items=[],customer='',bookingCode='';
+  if(bid){
+    const b=DB.bookings.find(x=>x.id===bid);
+    customer=b.booker.name;bookingCode=b.code;
+    for(const r of b.rooms){
+      if(r.status==='cancelled')continue;
+      items.push({desc:'ค่าห้องพัก '+roomLabel(r.roomId)+' ('+thDate(r.checkIn)+' - '+thDate(r.checkOut)+', '+nights(r.checkIn,r.checkOut)+' คืน)',qty:1,price:brTotal(r)});
+    }
+    for(const e of b.extras)items.push({desc:e.desc,qty:1,price:Number(e.amount)});
+  }else{
+    customer=prompt('ชื่อลูกค้า:')||'ลูกค้าทั่วไป';
+    while(true){
+      const desc=prompt('รายการ (เว้นว่างเพื่อจบ):');if(!desc)break;
+      const price=Number(prompt('จำนวนเงิน:','0')||0);
+      items.push({desc,qty:1,price});
+    }
+    if(!items.length)return;
+  }
+  const d={id:uid(),no:nextDocNo(type),type,date:todayStr(),customer,bookingCode,items,vat:DB.hotel.vatEnabled&&(type==='TX'||type==='RC'||type==='IV')};
+  DB.documents.push(d);save();closeModal();printDoc(d.id);
+}
+function delDoc(id){if(confirm('ลบเอกสารนี้?')){DB.documents=DB.documents.filter(d=>d.id!==id);save();render();}}
+function printDoc(id){
+  const d=DB.documents.find(x=>x.id===id);if(!d)return;
+  const tot=d.items.reduce((a,i)=>a+i.qty*i.price,0);
+  const vr=DB.hotel.vatRate||7;
+  const pre=d.vat?tot*100/(100+vr):tot, vat=d.vat?tot-pre:0;
+  document.getElementById('printarea').innerHTML=`<div class="doc">
+    <h2>${DOCNAME[d.type]}</h2>
+    <div class="head"><div>
+      <b>${esc(DB.hotel.name)}</b><br>${esc(DB.hotel.address).replace(/\n/g,'<br>')}<br>
+      โทร ${esc(DB.hotel.phone)||'-'} ${DB.hotel.taxId?'<br>เลขประจำตัวผู้เสียภาษี '+esc(DB.hotel.taxId):''}
+    </div><div class="right">
+      เลขที่: <b>${d.no}</b><br>วันที่: ${thDate(d.date)}<br>${d.bookingCode?'อ้างอิงการจอง: '+d.bookingCode:''}
+    </div></div>
+    <div>ลูกค้า: <b>${esc(d.customer)}</b></div>
+    <table border="1" style="border-collapse:collapse;width:100%"><tr><th>รายการ</th><th class="center" style="width:60px">จำนวน</th><th class="right" style="width:120px">จำนวนเงิน (บาท)</th></tr>
+    ${d.items.map(i=>`<tr><td>${esc(i.desc)}</td><td class="center">${i.qty}</td><td class="right">${money(i.qty*i.price)}</td></tr>`).join('')}
+    ${d.vat?`<tr><td colspan="2" class="right">มูลค่าก่อนภาษี</td><td class="right">${money(pre)}</td></tr>
+    <tr><td colspan="2" class="right">ภาษีมูลค่าเพิ่ม ${vr}%</td><td class="right">${money(vat)}</td></tr>`:''}
+    <tr><td colspan="2" class="right"><b>ยอดรวมทั้งสิ้น</b></td><td class="right"><b>${money(tot)}</b></td></tr></table>
+    <br><br><div style="display:flex;justify-content:space-between">
+      <div>_______________________<br>ผู้รับบริการ</div>
+      <div>_______________________<br>ผู้ออกเอกสาร</div>
+    </div></div>`;
+  window.print();
+}
+
+/* ================= รายงาน ================= */
+let rpDate=todayStr(),rpMonth=todayStr().slice(0,7);
+function pReport(){
+  const d=rpDate;
+  const arr=[],dep=[],booked=[],newBk=[];
+  for(const b of DB.bookings){
+    if(b.createdAt===d)newBk.push(b);
+    for(const r of b.rooms){
+      if(r.status==='cancelled'||r.status==='noshow')continue;
+      if(r.checkIn===d)arr.push([b,r]);
+      if(r.checkOut===d)dep.push([b,r]);
+      if(r.checkIn<=d&&d<r.checkOut)booked.push([b,r]);
+    }
+  }
+  const[my,mm]=rpMonth.split('-').map(Number);
+  const dim=new Date(my,mm,0).getDate();
+  let rev=0,nightsSold=0;
+  for(const b of DB.bookings){
+    for(const p of b.payments){if(p.date.slice(0,7)===rpMonth)rev+=(p.kind==='refund'?-1:1)*Number(p.amount);}
+    for(const r of b.rooms){
+      if(r.status==='cancelled'||r.status==='noshow')continue;
+      for(const dt in r.nightly)if(dt.slice(0,7)===rpMonth)nightsSold++;
+    }
+  }
+  const occPct=DB.rooms.length?Math.round(nightsSold/(DB.rooms.length*dim)*100):0;
+  const mk=list=>!list.length?'<div class="muted">— ไม่มี —</div>':
+    `<table><tr><th>ห้อง</th><th>ผู้จอง</th><th>รหัส</th><th>เข้าพัก</th><th class="right">ยอดรวม</th></tr>`+
+    list.map(([b,r])=>`<tr><td>${esc(roomById(r.roomId)?.number||'?')}</td><td>${esc(b.booker.name)}</td>
+    <td style="cursor:pointer;color:var(--brand)" onclick="openBooking('${b.id}')">${b.code}</td>
+    <td>${thDate(r.checkIn)} → ${thDate(r.checkOut)}</td><td class="right">฿${money(bkTotal(b))}</td></tr>`).join('')+'</table>';
+  main.innerHTML=`<h2>รายงาน</h2>
+  <div class="panel"><h3>📅 รายงานประจำวัน</h3>
+  <div class="row" style="margin-bottom:10px"><input type="date" style="width:160px" value="${d}" onchange="rpDate=this.value;render()"></div>
+  <h3>เช็คอิน (${arr.length})</h3>${mk(arr)}
+  <h3>เช็คเอาท์ (${dep.length})</h3>${mk(dep)}
+  <h3>ห้องที่ถูกจอง/เข้าพักคืนนี้ (${booked.length})</h3>${mk(booked)}
+  <h3>การจองใหม่ที่สร้างวันนี้ (${newBk.length})</h3>${bookingTable(newBk)}</div>
+  <div class="panel"><h3>📈 สรุปรายเดือน</h3>
+  <div class="row" style="margin-bottom:10px"><input type="month" style="width:180px" value="${rpMonth}" onchange="rpMonth=this.value;render()"></div>
+  <div class="kpis">
+    <div class="kpi"><div class="l">รายรับสุทธิ (ตามยอดชำระจริง)</div><div class="n" style="font-size:20px">฿${money(rev)}</div></div>
+    <div class="kpi"><div class="l">คืนที่ขายได้</div><div class="n">${nightsSold}</div></div>
+    <div class="kpi"><div class="l">อัตราการเข้าพัก (Occupancy)</div><div class="n">${occPct}%</div></div>
+  </div></div>`;
+}
+
+/* ================= ตั้งค่า ================= */
+function pSetting(){
+  const h=DB.hotel;
+  main.innerHTML=`<h2>ตั้งค่าโรงแรม</h2>
+  <div class="panel" style="max-width:560px">
+    <div style="margin-bottom:8px"><label>ชื่อโรงแรม</label><input id="s_name" value="${esc(h.name)}"></div>
+    <div style="margin-bottom:8px"><label>ที่อยู่ (สำหรับออกบิล)</label><textarea id="s_addr" rows="3">${esc(h.address)}</textarea></div>
+    <div class="grid2" style="margin-bottom:8px">
+      <div><label>โทรศัพท์</label><input id="s_phone" value="${esc(h.phone)}"></div>
+      <div><label>เลขประจำตัวผู้เสียภาษี</label><input id="s_tax" value="${esc(h.taxId)}"></div>
+    </div>
+    <div class="row" style="margin-bottom:12px">
+      <label style="margin:0"><input type="checkbox" id="s_vat" style="width:auto" ${h.vatEnabled?'checked':''}> จดทะเบียน VAT (ออกใบกำกับภาษีได้)</label>
+      <input type="number" id="s_vatr" value="${h.vatRate}" style="width:70px"> %
+    </div>
+    <button onclick="saveSetting()">บันทึก</button>
+  </div>
+  <div class="panel" style="max-width:560px"><h3>ข้อมูล</h3>
+    <div class="row">
+      <button class="ghost" onclick="exportData()">📤 สำรองข้อมูล (ดาวน์โหลดไฟล์)</button>
+      <button class="ghost" onclick="importData()">📥 นำเข้า/กู้คืนข้อมูล</button>
+    </div>
+    <div class="muted" style="margin-top:8px">ข้อมูลเก็บบนฐานข้อมูลกลาง (Supabase) ใช้ร่วมกันทุกเครื่อง · ใช้ปุ่มนำเข้าเพื่อย้ายข้อมูลจากเวอร์ชันเดิมในเครื่อง (ไฟล์ hotel-backup-xxx.json)</div>
+  </div>`;
+}
+function saveSetting(){
+  DB.hotel.name=s_name.value.trim()||'โรงแรมของฉัน';
+  DB.hotel.address=s_addr.value;DB.hotel.phone=s_phone.value.trim();DB.hotel.taxId=s_tax.value.trim();
+  DB.hotel.vatEnabled=s_vat.checked;DB.hotel.vatRate=Number(s_vatr.value||7);
+  save();render();alert('บันทึกแล้ว');
+}
+function exportData(){
+  const a=document.createElement('a');
+  a.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(DB,null,1));
+  a.download='hotel-backup-'+todayStr()+'.json';a.click();
+}
+function importData(){
+  const inp=document.createElement('input');inp.type='file';inp.accept='.json';
+  inp.onchange=()=>{const f=inp.files[0];if(!f)return;
+    const rd=new FileReader();
+    rd.onload=()=>{try{const d=JSON.parse(rd.result);
+      if(!d.hotel||!d.rooms)throw 0;
+      if(confirm('ข้อมูลบนคลาวด์จะถูกแทนที่ทั้งหมดด้วยข้อมูลจากไฟล์นี้ ยืนยัน?')){
+        DB=normalize(d);save();render(); /* diff กับ SNAP เดิม = ลบของเก่า + เพิ่มของใหม่ */
+      }
+    }catch(e){alert('ไฟล์ไม่ถูกต้อง');}};
+    rd.readAsText(f);};
+  inp.click();
+}
+</script>
+</body>
+</html>
